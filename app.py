@@ -2,162 +2,233 @@ import streamlit as st
 import requests
 
 
-st.set_page_config(
-    page_title="GitHub Portfolio AI Agent",
-    page_icon="🤖",
-    layout="centered"
-)
 
-st.title("🤖 GitHub Portfolio Evaluation AI Agent")
-st.write("Analyze a developer's GitHub portfolio and generate skill insights.")
+st.set_page_config(page_title="AI GitHub Portfolio Evaluator", page_icon="🤖")
 
+st.title("🤖 Agentic AI GitHub Portfolio Evaluator")
 
-def fetch_repositories(username):
+st.write("""
+This AI system analyzes a developer's GitHub portfolio and generates insights about:
+- Skills
+- Portfolio Strength
+- Weaknesses
+- Career Recommendations
+""")
+
+def get_github_repos(username):
 
     url = f"https://api.github.com/users/{username}/repos"
-
     response = requests.get(url)
 
     if response.status_code != 200:
         return None
 
-    repos = response.json()
+    data = response.json()
 
-    repo_data = []
+    repos = []
 
-    for repo in repos:
-        repo_data.append({
+    for repo in data:
+
+        repos.append({
             "name": repo["name"],
-            "stars": repo["stargazers_count"],
             "language": repo["language"],
-            "forks": repo["forks_count"]
+            "stars": repo["stargazers_count"],
+            "description": repo["description"]
         })
 
-    return repo_data
+    return repos
 
 
-def calculate_portfolio_score(repos):
 
-    repo_count = len(repos)
+def detect_skills(repos):
 
-    languages = set(
-        repo["language"] for repo in repos if repo["language"] is not None
-    )
+    skills = set()
 
-    stars = sum(repo["stars"] for repo in repos)
+    for repo in repos:
+        if repo["language"]:
+            skills.add(repo["language"])
+
+    return list(skills)
+
+
+def calculate_score(repos, skills):
 
     score = 0
 
-    # Repository count score
-    score += min(repo_count * 5, 30)
+    repo_count = len(repos)
 
-    # Language diversity
-    score += min(len(languages) * 10, 30)
+    score += min(repo_count * 5, 40)
 
-    # Popularity score
-    score += min(stars, 40)
+    score += min(len(skills) * 10, 30)
+
+    stars = sum(repo["stars"] for repo in repos)
+
+    score += min(stars, 30)
 
     return min(score, 100)
 
-def analyze_portfolio(repos):
+
+def analyze_strengths(repos, skills):
+
+    strengths = []
+
+    if len(repos) >= 5:
+        strengths.append("✔ Good number of repositories")
+
+    if len(skills) >= 3:
+        strengths.append("✔ Diverse technology stack")
+
+    stars = sum(repo["stars"] for repo in repos)
+
+    if stars > 5:
+        strengths.append("✔ Projects gaining community interest")
+
+    return strengths
+
+
+
+def analyze_weaknesses(repos, skills):
+
+    weaknesses = []
+
+    if len(repos) < 3:
+        weaknesses.append("• Very few repositories")
+
+    if len(skills) < 2:
+        weaknesses.append("• Limited tech stack diversity")
+
+    stars = sum(repo["stars"] for repo in repos)
+
+    if stars == 0:
+        weaknesses.append("• No repository stars yet")
+
+    return weaknesses
+
+
+def recommendations(repos, skills):
+
+    rec = []
+
+    if len(repos) < 5:
+        rec.append("➡ Build more real-world projects")
+
+    if len(skills) < 3:
+        rec.append("➡ Explore additional programming languages")
+
+    rec.append("➡ Improve README documentation")
+    rec.append("➡ Deploy projects to cloud platforms")
+
+    return rec
+
+
+def ai_portfolio_insight(repos):
+
+    languages = set()
+
+    for repo in repos:
+        if repo["language"]:
+            languages.add(repo["language"])
 
     repo_count = len(repos)
 
-    languages = list(
-        set(repo["language"] for repo in repos if repo["language"] is not None)
-    )
+    insight = ""
 
-    strengths = []
-    weaknesses = []
-    recommendations = []
+    insight += "Developer Portfolio Intelligence Report\n\n"
 
-    if repo_count >= 5:
-        strengths.append("Good number of repositories")
+    if repo_count > 6:
+        insight += "The developer actively builds projects and shows strong development consistency.\n\n"
     else:
-        weaknesses.append("Limited number of projects")
-        recommendations.append("Create more public projects")
+        insight += "The developer should increase the number of practical projects.\n\n"
 
-    if len(languages) >= 3:
-        strengths.append("Uses multiple programming languages")
+    if len(languages) >= 4:
+        insight += "The portfolio demonstrates good technology diversity.\n\n"
     else:
-        weaknesses.append("Limited tech stack diversity")
-        recommendations.append("Explore more programming technologies")
+        insight += "Expanding the technology stack would strengthen the portfolio.\n\n"
 
-    if repo_count >= 10:
-        strengths.append("Active GitHub contributor")
+    insight += "Recommended Career Paths:\n"
 
-    return {
-        "languages": languages,
-        "strengths": strengths,
-        "weaknesses": weaknesses,
-        "recommendations": recommendations
-    }
+    if "Python" in languages:
+        insight += "- AI / Machine Learning Engineer\n"
+
+    if "JavaScript" in languages:
+        insight += "- Full Stack Developer\n"
+
+    if "Java" in languages:
+        insight += "- Backend Developer\n"
+
+    if "C++" in languages:
+        insight += "- Systems Engineer\n"
+
+    insight += "\nImprovement Suggestions:\n"
+    insight += "- Build deployed applications\n"
+    insight += "- Contribute to open source\n"
+    insight += "- Add detailed documentation to repositories\n"
+
+    return insight
 
 
 username = st.text_input("Enter GitHub Username")
 
-
 if st.button("Analyze Portfolio"):
 
-    if username.strip() == "":
-        st.warning("Please enter a GitHub username.")
+    repos = get_github_repos(username)
+
+    if repos is None:
+        st.error("GitHub user not found")
     else:
 
-        with st.spinner("Analyzing GitHub portfolio..."):
+        skills = detect_skills(repos)
+        score = calculate_score(repos, skills)
 
-            repos = fetch_repositories(username)
+        strengths = analyze_strengths(repos, skills)
+        weaknesses = analyze_weaknesses(repos, skills)
+        recs = recommendations(repos, skills)
 
-        if repos is None:
-            st.error("GitHub user not found or API error.")
-        elif len(repos) == 0:
-            st.info("No repositories found for this user.")
-        else:
+        ai_report = ai_portfolio_insight(repos)
 
-            score = calculate_portfolio_score(repos)
+        st.success("Portfolio Analysis Complete")
 
-            analysis = analyze_portfolio(repos)
 
-          
-            st.success("Portfolio Analysis Complete")
 
-            st.subheader("📊 Portfolio Score")
-            st.metric(label="Score", value=f"{score} / 100")
+        st.subheader("📊 Portfolio Score")
 
-            st.subheader("🧠 Detected Skills")
-            st.write(analysis["languages"])
+        st.metric("Score", f"{score} / 100")
+        st.progress(score / 100)
 
-            st.subheader("💪 Strengths")
-            if analysis["strengths"]:
-                for s in analysis["strengths"]:
-                    st.write(f"✔ {s}")
-            else:
-                st.write("No major strengths detected")
+    
+        st.subheader("🧠 Detected Skills")
+        st.write(skills)
 
-            st.subheader("⚠ Weaknesses")
-            if analysis["weaknesses"]:
-                for w in analysis["weaknesses"]:
-                    st.write(f"• {w}")
-            else:
-                st.write("No major weaknesses detected")
+    
+        st.subheader("💪 Strengths")
 
-            st.subheader("📈 Recommendations")
-            if analysis["recommendations"]:
-                for r in analysis["recommendations"]:
-                    st.write(f"➡ {r}")
-            else:
-                st.write("Portfolio looks strong!")
+        for s in strengths:
+            st.write(s)
 
-        
-            st.subheader("📁 Repositories Analyzed")
+    
 
-            repo_table = []
+        st.subheader("⚠ Weaknesses")
 
-            for repo in repos:
-                repo_table.append({
-                    "Repository": repo["name"],
-                    "Language": repo["language"],
-                    "Stars": repo["stars"],
-                    "Forks": repo["forks"]
-                })
+        for w in weaknesses:
+            st.write(w)
 
-            st.dataframe(repo_table)
+
+        st.subheader("📈 Recommendations")
+
+        for r in recs:
+            st.write(r)
+
+
+        st.subheader("🤖 AI Portfolio Intelligence Agent")
+
+        st.write(ai_report)
+
+    
+        st.subheader("📁 Repositories Analyzed")
+
+        for repo in repos:
+
+            st.write(f"**{repo['name']}**")
+            st.write(f"Language: {repo['language']}")
+            st.write(f"Stars: {repo['stars']}")
+            st.write("---")
